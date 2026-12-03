@@ -62,7 +62,7 @@ jobs:
 
 **Features:**
 - One job, `test / checks`: build, lint, spellcheck, unit, integration and development environment tests, and a Docker image build, as steps that each report even when an earlier one failed
-- Docker layers cached between runs; a newer push to the same pull request cancels the run still going
+- A newer push to the same pull request cancels the run still going
 
 ### Development Testing - Frontend (`development-frontend.yml`)
 
@@ -87,7 +87,7 @@ jobs:
 
 **Features:**
 - One job, `test / checks`: build, lint, spellcheck, tests (optional) and a Docker image build, as steps that each report even when an earlier one failed
-- Docker layers cached between runs; a newer push to the same pull request cancels the run still going
+- A newer push to the same pull request cancels the run still going
 
 ## Projects Using These Workflows
 

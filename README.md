@@ -57,13 +57,12 @@ jobs:
             run_unit_tests: true
             run_integration_tests: true
             run_development_tests: true
+            image_platforms: "linux/amd64"  # the default; add linux/arm64 to also build the arm64 image
 ```
 
 **Features:**
-- Build with artifact caching
-- Unit, integration, and development environment tests
-- Linting and spellcheck
-- Docker image build validation
+- One job, `test / checks`: build, lint, spellcheck, unit, integration and development environment tests, and a Docker image build, as steps that each report even when an earlier one failed
+- Docker layers cached between runs; a newer push to the same pull request cancels the run still going
 
 ### Development Testing - Frontend (`development-frontend.yml`)
 
@@ -83,12 +82,12 @@ jobs:
         with:
             node_version: "lts/*"
             run_tests: true
+            image_platforms: "linux/amd64"  # the default; add linux/arm64 to also build the arm64 image
 ```
 
 **Features:**
-- Build and Docker image validation
-- Jest tests (optional)
-- Linting and spellcheck
+- One job, `test / checks`: build, lint, spellcheck, tests (optional) and a Docker image build, as steps that each report even when an earlier one failed
+- Docker layers cached between runs; a newer push to the same pull request cancels the run still going
 
 ## Projects Using These Workflows
 

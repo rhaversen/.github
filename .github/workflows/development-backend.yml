@@ -67,7 +67,8 @@ jobs:
                 id: started
                 run: |
                     for check in lint spellcheck; do
-                        (npm run "$check" > "$RUNNER_TEMP/$check.log" 2>&1; echo $? > "$RUNNER_TEMP/$check.tmp"; mv "$RUNNER_TEMP/$check.tmp" "$RUNNER_TEMP/$check.status") < /dev/null > /dev/null 2>&1 &
+                        (set +e; npm run "$check" > "$RUNNER_TEMP/$check.log" 2>&1; echo $? > "$RUNNER_TEMP/$check.tmp"; mv "$RUNNER_TEMP/$check.tmp" "$RUNNER_TEMP/$check.status") < /dev/null > /dev/null 2>&1 &
+                        echo $! > "$RUNNER_TEMP/$check.pid"
                     done
 
             -   name: Build
@@ -77,15 +78,17 @@ jobs:
             -   name: Lint
                 if: ${{ !cancelled() && steps.started.outcome == 'success' }}
                 run: |
-                    while [ ! -f "$RUNNER_TEMP/lint.status" ]; do sleep 1; done
+                    while [ ! -f "$RUNNER_TEMP/lint.status" ] && kill -0 "$(cat "$RUNNER_TEMP/lint.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/lint.log"
+                    [ -f "$RUNNER_TEMP/lint.status" ] || { echo "::error::lint stopped without an exit status"; exit 1; }
                     exit "$(cat "$RUNNER_TEMP/lint.status")"
 
             -   name: Spellcheck
                 if: ${{ !cancelled() && steps.started.outcome == 'success' }}
                 run: |
-                    while [ ! -f "$RUNNER_TEMP/spellcheck.status" ]; do sleep 1; done
+                    while [ ! -f "$RUNNER_TEMP/spellcheck.status" ] && kill -0 "$(cat "$RUNNER_TEMP/spellcheck.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/spellcheck.log"
+                    [ -f "$RUNNER_TEMP/spellcheck.status" ] || { echo "::error::spellcheck stopped without an exit status"; exit 1; }
                     exit "$(cat "$RUNNER_TEMP/spellcheck.status")"
 
             -   name: Unit tests

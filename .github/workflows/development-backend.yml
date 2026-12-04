@@ -1,8 +1,8 @@
 name: Reusable Development Testing (Backend)
 
 # One job: Actions bills each job rounded up to a whole minute, and every job pays for its own checkout and npm ci.
-# The checks run as steps of that job; each check step runs even when an earlier check failed, so one run reports
-# every failing check. Lint and spellcheck run beside the build; the tests run alone, as some of them measure time.
+# The checks run as steps of that job, and the job stops at the first one that fails. Lint and spellcheck run beside
+# the build; the tests run alone, as some of them measure time.
 
 on:
     workflow_call:
@@ -58,13 +58,11 @@ jobs:
                     cache-dependency-path: "**/package-lock.json"
 
             -   name: Install dependencies
-                id: install
                 run: npm ci
 
             -   name: Start lint and spellcheck
                 # They read only the sources, so they run beside the build. The Lint and Spellcheck steps wait for them and
                 # report; both finish before the first test starts, so tests that measure time run on a quiet runner.
-                id: started
                 run: |
                     for check in lint spellcheck; do
                         (set +e; npm run "$check" > "$RUNNER_TEMP/$check.log" 2>&1; echo $? > "$RUNNER_TEMP/$check.tmp"; mv "$RUNNER_TEMP/$check.tmp" "$RUNNER_TEMP/$check.status") < /dev/null > /dev/null 2>&1 &
@@ -72,11 +70,9 @@ jobs:
                     done
 
             -   name: Build
-                id: build
                 run: npm run build
 
             -   name: Lint
-                if: ${{ !cancelled() && steps.started.outcome == 'success' }}
                 run: |
                     while [ ! -f "$RUNNER_TEMP/lint.status" ] && kill -0 "$(cat "$RUNNER_TEMP/lint.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/lint.log"
@@ -84,7 +80,6 @@ jobs:
                     exit "$(cat "$RUNNER_TEMP/lint.status")"
 
             -   name: Spellcheck
-                if: ${{ !cancelled() && steps.started.outcome == 'success' }}
                 run: |
                     while [ ! -f "$RUNNER_TEMP/spellcheck.status" ] && kill -0 "$(cat "$RUNNER_TEMP/spellcheck.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/spellcheck.log"
@@ -92,23 +87,21 @@ jobs:
                     exit "$(cat "$RUNNER_TEMP/spellcheck.status")"
 
             -   name: Unit tests
-                if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.run_unit_tests }}
+                if: ${{ inputs.run_unit_tests }}
                 run: npm run test:unit
 
             -   name: Integration tests
-                if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.run_integration_tests }}
+                if: ${{ inputs.run_integration_tests }}
                 run: npm run test:integration
 
             -   name: Development environment tests
-                if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.run_development_tests }}
+                if: ${{ inputs.run_development_tests }}
                 run: npm run test:development
 
             -   name: Set up Docker Buildx
-                if: ${{ !cancelled() && steps.build.outcome == 'success' }}
                 uses: docker/setup-buildx-action@v4
 
             -   name: Build Docker image
-                if: ${{ !cancelled() && steps.build.outcome == 'success' }}
                 uses: docker/build-push-action@v7
                 with:
                     context: .

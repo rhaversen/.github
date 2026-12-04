@@ -22,6 +22,11 @@ on:
                 required: false
                 type: string
                 default: "linux/amd64"
+            skip_paths:
+                description: "Paths whose changes alone need no checks, as shell case patterns separated by spaces, where * also matches /. A pull request that changes nothing else passes at once. Empty: every pull request runs every check"
+                required: false
+                type: string
+                default: ""
 
 jobs:
     checks:
@@ -33,8 +38,34 @@ jobs:
         steps:
             -   name: Checkout repository
                 uses: actions/checkout@v6
+                with:
+                    fetch-depth: 2
+
+            -   name: Changes
+                id: changes
+                # The checkout is the pull request merged into its base, so its first parent is the base and the diff
+                # is exactly what the pull request changes.
+                env:
+                    SKIP_PATHS: ${{ inputs.skip_paths }}
+                run: |
+                    set -f
+                    only=false
+                    if [ -n "$SKIP_PATHS" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+                        only=true
+                        while IFS= read -r path; do
+                            [ -n "$path" ] || continue
+                            matched=false
+                            for pattern in $SKIP_PATHS; do
+                                case "$path" in $pattern) matched=true; break ;; esac
+                            done
+                            $matched || { only=false; break; }
+                        done <<< "$(git diff --no-renames --name-only HEAD^1 HEAD)"
+                    fi
+                    echo "skip=$only" >> "$GITHUB_OUTPUT"
+                    if [ "$only" = true ]; then echo "Only paths in skip_paths changed: no checks needed."; fi
 
             -   name: Setup Node.js
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 uses: actions/setup-node@v6
                 with:
                     node-version: ${{ inputs.node_version }}
@@ -42,9 +73,11 @@ jobs:
                     cache-dependency-path: "**/package-lock.json"
 
             -   name: Install dependencies
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 run: npm ci
 
             -   name: Start lint and spellcheck
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 # They read only the sources, so they run beside the build. The Lint and Spellcheck steps wait for them and
                 # report; both finish before the first test starts, so tests that measure time run on a quiet runner.
                 run: |
@@ -54,9 +87,11 @@ jobs:
                     done
 
             -   name: Build
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 run: npm run build
 
             -   name: Lint
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 run: |
                     while [ ! -f "$RUNNER_TEMP/lint.status" ] && kill -0 "$(cat "$RUNNER_TEMP/lint.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/lint.log"
@@ -64,6 +99,7 @@ jobs:
                     exit "$(cat "$RUNNER_TEMP/lint.status")"
 
             -   name: Spellcheck
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 run: |
                     while [ ! -f "$RUNNER_TEMP/spellcheck.status" ] && kill -0 "$(cat "$RUNNER_TEMP/spellcheck.pid")" 2>/dev/null; do sleep 1; done
                     cat "$RUNNER_TEMP/spellcheck.log"
@@ -71,13 +107,15 @@ jobs:
                     exit "$(cat "$RUNNER_TEMP/spellcheck.status")"
 
             -   name: Tests
-                if: ${{ inputs.run_tests }}
+                if: ${{ steps.changes.outputs.skip != 'true' && inputs.run_tests }}
                 run: npm test
 
             -   name: Set up Docker Buildx
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 uses: docker/setup-buildx-action@v4
 
             -   name: Build Docker image
+                if: ${{ steps.changes.outputs.skip != 'true' }}
                 uses: docker/build-push-action@v7
                 with:
                     context: .

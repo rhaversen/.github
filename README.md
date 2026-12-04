@@ -58,11 +58,13 @@ jobs:
             run_integration_tests: true
             run_development_tests: true
             image_platforms: "linux/amd64"  # the default; add linux/arm64 to also build the arm64 image
+            skip_paths: "docs/ideas/* README.md"  # optional; a pull request changing only these passes at once
 ```
 
 **Features:**
 - One job, `test / checks`: build, lint, spellcheck, unit, integration and development environment tests, and a Docker image build, as steps; the job stops at the first that fails
 - A newer push to the same pull request cancels the run still going
+- `skip_paths`: shell case patterns (`*` also matches `/`); a pull request whose every changed file matches one passes in seconds without running the checks. Leave out files the build or tests read
 
 ### Development Testing - Frontend (`development-frontend.yml`)
 
@@ -83,11 +85,13 @@ jobs:
             node_version: "lts/*"
             run_tests: true
             image_platforms: "linux/amd64"  # the default; add linux/arm64 to also build the arm64 image
+            skip_paths: "docs/ideas/* README.md"  # optional; a pull request changing only these passes at once
 ```
 
 **Features:**
 - One job, `test / checks`: build, lint, spellcheck, tests (optional) and a Docker image build, as steps; the job stops at the first that fails
 - A newer push to the same pull request cancels the run still going
+- `skip_paths`: shell case patterns (`*` also matches `/`); a pull request whose every changed file matches one passes in seconds without running the checks. Leave out files the build or tests read
 
 ## Projects Using These Workflows
 

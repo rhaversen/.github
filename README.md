@@ -34,7 +34,7 @@ jobs:
 - Environment detection (main → production, staging → staging)
 - Build and test
 - Source maps upload to Sentry (production only)
-- Multi-platform Docker builds (arm64, amd64)
+- Multi-platform Docker builds (arm64, amd64), reusing the layers of the last staging and production images that did not change
 - Automatic deployment to DevOps repo
 
 ### Development Testing - Backend (`development-backend.yml`)
@@ -62,6 +62,7 @@ jobs:
 
 **Features:**
 - One job, `test / checks`: build, lint, spellcheck, unit, integration and development environment tests, and a Docker image build, as steps; the job stops at the first that fails
+- The image build reuses the layers of the last staging image that did not change
 - A newer push to the same pull request cancels the run still going
 
 ### Development Testing - Frontend (`development-frontend.yml`)

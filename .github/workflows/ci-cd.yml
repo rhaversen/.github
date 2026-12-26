@@ -93,16 +93,23 @@ jobs:
                     password: ${{ secrets.DOCKER_PASSWORD }}
 
             -   name: Build and push Docker image
+                # A layer that would come out as it did in the image last pushed to staging or production is taken from
+                # there, not built again; the first image of a project finds none and is built whole. What the next
+                # build needs to know is kept in the image itself (inline). A stage of its own counts as the layer that
+                # copies from it: put that before what every release changes.
+                env:
+                    IMAGE: ${{ secrets.DOCKER_USERNAME }}/${{ inputs.dockerhub_image_name }}
                 run: |
                     docker buildx create --use
+                    reuse=(--cache-from "type=registry,ref=$IMAGE:staging" --cache-from "type=registry,ref=$IMAGE:latest" --cache-to type=inline)
                     if [[ "${{ env.environment }}" == "production" ]]; then
-                      docker buildx build --file Dockerfile --platform linux/arm64,linux/amd64 \
-                        --push --tag ${{ secrets.DOCKER_USERNAME }}/${{ inputs.dockerhub_image_name }}:${{ github.sha }} \
-                        --tag ${{ secrets.DOCKER_USERNAME }}/${{ inputs.dockerhub_image_name }}:latest .
+                      docker buildx build --file Dockerfile --platform linux/arm64,linux/amd64 "${reuse[@]}" \
+                        --push --tag "$IMAGE:${{ github.sha }}" \
+                        --tag "$IMAGE:latest" .
                     else
-                      docker buildx build --file Dockerfile --platform linux/arm64,linux/amd64 \
-                        --push --tag ${{ secrets.DOCKER_USERNAME }}/${{ inputs.dockerhub_image_name }}:${{ github.sha }} \
-                        --tag ${{ secrets.DOCKER_USERNAME }}/${{ inputs.dockerhub_image_name }}:staging .
+                      docker buildx build --file Dockerfile --platform linux/arm64,linux/amd64 "${reuse[@]}" \
+                        --push --tag "$IMAGE:${{ github.sha }}" \
+                        --tag "$IMAGE:staging" .
                     fi
 
             -   name: Configure Git

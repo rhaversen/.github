@@ -102,10 +102,17 @@ jobs:
             -   name: Set up Docker Buildx
                 uses: docker/setup-buildx-action@v4
 
+            -   name: Find the image last deployed
+                # Named after the repository on Docker Hub: MyProject is my-project
+                id: deployed
+                run: echo "image=${GITHUB_REPOSITORY_OWNER,,}/$(sed -E 's/([a-z0-9])([A-Z])/\1-\2/g' <<< "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
             -   name: Build Docker image
+                # Only the layers that would come out differently than in the image last deployed to staging
                 uses: docker/build-push-action@v7
                 with:
                     context: .
                     file: Dockerfile
                     platforms: ${{ inputs.image_platforms }}
                     push: false
+                    cache-from: type=registry,ref=${{ steps.deployed.outputs.image }}:staging
